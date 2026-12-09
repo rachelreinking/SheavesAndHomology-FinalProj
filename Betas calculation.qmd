@@ -1,0 +1,73 @@
+---
+title: "Nonlinear Least Squares Calculations"
+author: "Rachel Reinking"
+format: pdf
+editor: visual
+---
+
+## Calculating $β$s for our nonlinear model
+
+To compute the Hessian for the first steps of our project, we need to find the $β$s for the nonlinear model in the form $y = β_{0} + β_{1}x_{1}+ β_{2}x_{2}+ β_{1}β_{2}x_{1}x_{2}$
+
+First, we need to define the datasets that we are working on
+
+```{r dataset 1}
+d1_x1 <- c(2, 3, 6, 9, 7, 1)
+d1_x2 <- c(4, 5, 8, 4, 1, 0)
+d1_y <- c(1, 0, 3, 8, 5, 2)
+d1 <- data.frame(x1 = d1_x1, x2 = d1_x2, y = d1_y)
+head(d1)
+```
+
+```{r dataset 2}
+d2_x1 <- c(0, 3, 6, 9, 7, 1)
+d2_x2 <- c(1, 5, 8, 4, 1, 0)
+d2_y <- c(3, 0, 3, 8, 5, 2)
+d2 <- data.frame(x1 = d2_x1, x2 = d2_x2, y = d2_y)
+head(d2)
+```
+
+```{r dataset 12}
+d12_x1 <- c(3, 6, 9, 7, 1)
+d12_x2 <- c(5, 8, 4, 1, 0)
+d12_y <- c(0, 3, 8, 5, 2)
+d12 <- data.frame(x1 = d12_x1, x2 = d12_x2, y = d12_y)
+head(d12)
+```
+
+Next, we can calculate the nonlinear least squares models to get the values of our $β$s
+
+```{r calculating model on d1}
+model1 <- nls(
+            y ~ b0 + b1 * x1 + b2 * x2 + (b1 * b2) * x1 * x2,
+            data = d1,
+            start = list(b0 = 1, b1 = 1, b2 = 1)
+            )
+summary(model1)
+
+```
+
+```{r}
+model12 <- nls(
+            y ~ b0 + b1 * x1 + b2 * x2 + (b1 * b2) * x1 * x2,
+            data = d12,
+            start = list(b0 = 1, b1 = 1, b2 = 1)
+            )
+summary(model12)
+
+```
+
+#Some Hessian Nonsense#
+
+```{r}
+b0_2 <- 1.18431
+b1_2 <- 0.73580
+b2_2 <- -0.05399
+library(dplyr)
+d2 <- d2 |> 
+  mutate(error_i = (y- (b0_2 + b1_2*x1 + b2_2*x2 + b1_2*b2_2*x1*x2)),
+         error_ix1x2 = error_i*x1*x2,
+         H12 = (error_ix1x2 - (x2 + b1_2*x1*x2)*(x1 + b2_2*x1*x2)))
+h12 <- -2*sum(d2$H12)
+
+```

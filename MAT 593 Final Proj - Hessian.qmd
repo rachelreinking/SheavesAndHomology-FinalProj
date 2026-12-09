@@ -1,0 +1,159 @@
+---
+title: "MAT 593 Final Project"
+author: "Rachel Reinking"
+format: pdf
+editor: source
+---
+
+# Establishing Our Data Sets and Nonlinear Least Squares model
+
+We have the following datasets:
+
+## $D_1$
+
+```{r dataset 1, warning=FALSE, echo=FALSE, message=FALSE}
+d1_x1 <- c(2, 3, 6, 9, 7, 1)
+d1_x2 <- c(4, 5, 8, 4, 1, 0)
+d1_y <- c(1, 0, 3, 8, 5, 2)
+d1 <- data.frame(x1 = d1_x1, x2 = d1_x2, y = d1_y)
+head(d1)
+```
+
+## $D_2$
+
+```{r dataset 2, warning=FALSE, echo=FALSE, message=FALSE}
+d2_x1 <- c(0, 3, 6, 9, 7, 1)
+d2_x2 <- c(1, 5, 8, 4, 1, 0)
+d2_y <- c(3, 0, 3, 8, 5, 2)
+d2 <- data.frame(x1 = d2_x1, x2 = d2_x2, y = d2_y)
+head(d2)
+```
+
+## $D_{12}$
+
+$D_{12}$ is defined as the intersection of the two datasets $D_1$ and $D_2$
+
+```{r dataset 12, warning=FALSE, echo=FALSE, message=FALSE}
+d12_x1 <- c(3, 6, 9, 7, 1)
+d12_x2 <- c(5, 8, 4, 1, 0)
+d12_y <- c(0, 3, 8, 5, 2)
+d12 <- data.frame(x1 = d12_x1, x2 = d12_x2, y = d12_y)
+head(d12)
+```
+
+To compute the Hessian for the first steps of our project, we need to find the nonlinear least squares model in the form $y = β_{0} + β_{1}x_{1}+ β_{2}x_{2}+ β_{1}β_{2}x_{1}x_{2}$
+
+```{r}
+model12 <- nls(
+            y ~ b0 + b1 * x1 + b2 * x2 + (b1 * b2) * x1 * x2,
+            data = d12,
+            start = list(b0 = 1, b1 = 1, b2 = 1)
+            )
+summary(model12)
+
+```
+
+The parameters of the model are defined as follows:
+
+- $β_{0} = -0.49412$
+- $β_{1} = 0.96797$
+- $β_{2} = -0.03894$
+
+*Note: this is not a good model for our data (none of the parameters are statistically significant)! We are working with this model and this data as more of a thought experiment*
+
+# Calculating the Hessian
+
+For consistency, I will write the Hessian in the form that Jack L. provided and multiplying by $\frac{1}{2}$ for simplicity. For more notes on how we derived these formulas, see his very detailed notes (thanks Jack!)
+
+$$
+H = 
+\begin{pmatrix}
+n & \sum_i p^{i} & \sum_i q^{i}\\
+\sum_i p^{i} & \sum_i (p^{i})^{2} & \sum_i p^{i}q^{i} - \epsilon^{i^{*}}s^{i} \\
+\sum_i q^{i} & \sum_i p^{i}q^{i} - \epsilon^{i^{*}}s^{i} & \sum_i (q^{i})^{2}
+\end{pmatrix}
+$$
+
+Where
+
+- $n$ is the number of data points
+
+- $s^{i} = x_{1}^{i}x_{2}^{i}$
+
+- $p^{i} = x_{1}^{i} + \beta_{2}^{*}x_{1}^{i}x_{2}^{i}$
+
+- $q^{i} = x_{2}^{i} + \beta_{1}^{*}x_{1}^{i}x_{2}^{i}$
+
+- $\epsilon^{i^{*}} = y - (β_{0} + β_{1}x_{1}+ β_{2}x_{2}+ β_{1}β_{2}x_{1}x_{2})$
+
+Calculating the values within the Hessian matrix as follows
+
+```{r Defing parameters and functions}
+b0_12 <- -0.49412
+b1_12 <- 0.96797
+b2_12 <- -0.03894
+
+#function defining error
+error_i <- function(y, x1, x2, b0, b1, b2) {
+  error <- y - (b0 + b1*x1 + b2*x2 + b1*b2*x1*x2)
+  return(error)
+}
+
+#function defining si
+s_i <- function(x1, x2) {
+  s <- x1*x2
+  return(s)
+}
+
+#function defining pi
+p_i <- function(x1, x2, b2) {
+  p <- x1 + b2*x1*x2
+  return(p)
+}
+
+#function defining qi
+q_i <- function(x1, x2, b1) {
+  q <- x2 + b1*x1*x2
+  return(q)
+}
+
+```
+
+```{r Calculating values within the Hessian, message=FALSE}
+library(dplyr)
+
+d12 <- d12 |>
+  mutate(H00 = 1,
+         H01 = p_i(x1, x2, b2_12),
+         H02 = q_i(x1, x2, b1_12),
+         H10 = p_i(x1, x2, b2_12),
+         H11 = (p_i(x1, x2, b2_12))^2,
+         H12 = (p_i(x1, x2, b2_12)*p_i(x1, x2, b2_12) 
+                - error_i(y, x1, x2, b0_12, b1_12, b2_12)*s_i(x1, x2)),
+         H20 = q_i(x1, x2, b1_12),
+         H21 = (p_i(x1, x2, b2_12)*p_i(x1, x2, b2_12) 
+                - error_i(y, x1, x2, b0_12, b1_12, b2_12)*s_i(x1, x2)),
+         H22 = (q_i(x1, x2, b1_12))^2)
+
+h00 <- sum(d12$H00)
+h01 <- sum(d12$H01)
+h02 <- sum(d12$H02)
+h10 <- sum(d12$H10)
+h11 <- sum(d12$H11)
+h12 <- sum(d12$H12)
+h20 <- sum(d12$H20)
+h21 <- sum(d12$H21)
+h22 <- sum(d12$H22)
+
+```
+
+Now, we can populate the Hessian for our data and model:
+
+$$
+H = 
+\begin{pmatrix}
+`r h00` & `r h01` & `r h02`\\
+`r h10` & `r h11` & `r h12` \\
+`r h20` & `r h21` & `r h22`
+\end{pmatrix}
+$$
