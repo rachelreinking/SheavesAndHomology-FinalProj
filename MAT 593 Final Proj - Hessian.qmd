@@ -34,10 +34,12 @@ head(d2)
 $D_{12}$ is defined as the intersection of the two datasets $D_1$ and $D_2$
 
 ```{r dataset 12, warning=FALSE, echo=FALSE, message=FALSE}
-d12_x1 <- c(3, 6, 9, 7, 1)
-d12_x2 <- c(5, 8, 4, 1, 0)
-d12_y <- c(0, 3, 8, 5, 2)
-d12 <- data.frame(x1 = d12_x1, x2 = d12_x2, y = d12_y)
+#d12_x1 <- c(3, 6, 9, 7, 1)
+#d12_x2 <- c(5, 8, 4, 1, 0)
+#d12_y <- c(0, 3, 8, 5, 2)
+#d12 <- data.frame(x1 = d12_x1, x2 = d12_x2, y = d12_y)
+library(dplyr)
+d12 <- inner_join(d1, d2)
 head(d12)
 ```
 
@@ -122,27 +124,24 @@ q_i <- function(x1, x2, b1) {
 ```{r Calculating values within the Hessian, message=FALSE}
 library(dplyr)
 
+#calculating for each data point
 d12 <- d12 |>
   mutate(H00 = 1,
-         H01 = p_i(x1, x2, b2_12),
-         H02 = q_i(x1, x2, b1_12),
-         H10 = p_i(x1, x2, b2_12),
-         H11 = (p_i(x1, x2, b2_12))^2,
-         H12 = (p_i(x1, x2, b2_12)*p_i(x1, x2, b2_12) 
+         H01 = p_i(x1, x2, b2_12), #same as H10 term
+         H02 = q_i(x1, x2, b1_12), #same as H20 term
+         H11 = (p_i(x1, x2, b2_12))**2,
+         H12 = (p_i(x1, x2, b2_12)*q_i(x1, x2, b1_12) #same as H21 term
                 - error_i(y, x1, x2, b0_12, b1_12, b2_12)*s_i(x1, x2)),
-         H20 = q_i(x1, x2, b1_12),
-         H21 = (p_i(x1, x2, b2_12)*p_i(x1, x2, b2_12) 
-                - error_i(y, x1, x2, b0_12, b1_12, b2_12)*s_i(x1, x2)),
-         H22 = (q_i(x1, x2, b1_12))^2)
+         H22 = (q_i(x1, x2, b1_12))**2,
+         H21_term1 = p_i(x1, x2, b2_12)*q_i(x1, x2, b1_12),
+         H21_term2 = error_i(y, x1, x2, b0_12, b1_12, b2_12)*s_i(x1, x2))
 
+#summing over columns
 h00 <- sum(d12$H00)
 h01 <- sum(d12$H01)
 h02 <- sum(d12$H02)
-h10 <- sum(d12$H10)
 h11 <- sum(d12$H11)
 h12 <- sum(d12$H12)
-h20 <- sum(d12$H20)
-h21 <- sum(d12$H21)
 h22 <- sum(d12$H22)
 
 ```
@@ -153,7 +152,7 @@ $$
 H = 
 \begin{pmatrix}
 `r h00` & `r h01` & `r h02`\\
-`r h10` & `r h11` & `r h12` \\
-`r h20` & `r h21` & `r h22`
+`r h01` & `r h11` & `r h12` \\
+`r h02` & `r h12` & `r h22`
 \end{pmatrix}
 $$
